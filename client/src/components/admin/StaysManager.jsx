@@ -320,7 +320,10 @@ function StaysManager() {
     // Add partial day if checkout time is past checkin time
     // 2-7 hours past = +0.5 day, 8+ hours past = +1 day
     const partialDay = getPartialDayAddition()
-    const totalDays = Math.max(baseDays + partialDay, partialDay > 0 ? partialDay : 1)
+    // Daycare is billed by the whole day (mirrors the server); boarding keeps half days
+    const totalDays = formData.stay_type === 'daycare'
+      ? Math.max(1, Math.ceil(baseDays + partialDay))
+      : Math.max(baseDays + partialDay, partialDay > 0 ? partialDay : 1)
 
     // For daycare: multiply fees by days (each day needs drop-off/pick-up)
     // For boarding: fees are one-time (single drop-off at start, single pick-up at end)
@@ -559,6 +562,8 @@ function StaysManager() {
                           const checkOut = new Date(formData.check_out_date)
                           days = Math.ceil((checkOut - checkIn) / (1000 * 60 * 60 * 24))
                           days += getPartialDayAddition()
+                          // Daycare is billed by the whole day; a same-day visit is one day
+                          if (formData.stay_type === 'daycare') days = Math.max(1, Math.ceil(days))
                         }
                         if (days > 0) {
                           updates.special_price = (customRate * days).toFixed(2)
