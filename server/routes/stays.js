@@ -206,9 +206,9 @@ router.post('/', async (req, res) => {
       if (manual_days_count) {
         days_count = parseInt(manual_days_count)
       } else {
-        // Daycare is billed by the whole day: a same-day visit is one day, and a
-        // part-day from the drop-off/pick-up times rounds up rather than halving it.
-        days_count = Math.max(1, Math.ceil(base_days + partial_day))
+        // Daycare is billed by the whole day and drop-off/pick-up times never
+        // change it (the part-day rule is for boarding). A same-day visit is one day.
+        days_count = Math.max(1, base_days)
       }
     } else {
       // Boarding: base days + partial day for checkout past checkin time
@@ -346,9 +346,9 @@ router.put('/:id', async (req, res) => {
       if (manual_days_count) {
         days_count = parseInt(manual_days_count)
       } else {
-        // Daycare is billed by the whole day: a same-day visit is one day, and a
-        // part-day from the drop-off/pick-up times rounds up rather than halving it.
-        days_count = Math.max(1, Math.ceil(base_days + partial_day))
+        // Daycare is billed by the whole day and drop-off/pick-up times never
+        // change it (the part-day rule is for boarding). A same-day visit is one day.
+        days_count = Math.max(1, base_days)
       }
     } else {
       // Boarding: base days + partial day for checkout past checkin time
