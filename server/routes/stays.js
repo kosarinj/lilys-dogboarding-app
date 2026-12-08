@@ -220,12 +220,15 @@ router.post('/', async (req, res) => {
     }
 
     // Get dog size and custom rate/fee overrides
-    const dogResult = await query('SELECT size, custom_daily_rate, pickup_fee_override, dropoff_fee_override FROM dogs WHERE id = $1', [dog_id])
+    const dogResult = await query('SELECT size, custom_daily_rate, custom_daycare_rate, pickup_fee_override, dropoff_fee_override FROM dogs WHERE id = $1', [dog_id])
     if (dogResult.rows.length === 0) {
       return res.status(404).json({ error: 'Dog not found' })
     }
     const dog_size = dogResult.rows[0].size
-    const dog_custom_daily_rate = dogResult.rows[0].custom_daily_rate
+    // custom_daily_rate is the dog's boarding rate; custom_daycare_rate its daycare rate
+    const dog_custom_daily_rate = stay_type === 'daycare'
+      ? dogResult.rows[0].custom_daycare_rate
+      : dogResult.rows[0].custom_daily_rate
     const dog_pickup_fee_override = dogResult.rows[0].pickup_fee_override
     const dog_dropoff_fee_override = dogResult.rows[0].dropoff_fee_override
 
@@ -355,9 +358,12 @@ router.put('/:id', async (req, res) => {
     }
 
     // Get dog size and custom rate/fee overrides
-    const dogResult = await query('SELECT size, custom_daily_rate, pickup_fee_override, dropoff_fee_override FROM dogs WHERE id = $1', [dog_id])
+    const dogResult = await query('SELECT size, custom_daily_rate, custom_daycare_rate, pickup_fee_override, dropoff_fee_override FROM dogs WHERE id = $1', [dog_id])
     const dog_size = dogResult.rows[0].size
-    const dog_custom_daily_rate = dogResult.rows[0].custom_daily_rate
+    // custom_daily_rate is the dog's boarding rate; custom_daycare_rate its daycare rate
+    const dog_custom_daily_rate = stay_type === 'daycare'
+      ? dogResult.rows[0].custom_daycare_rate
+      : dogResult.rows[0].custom_daily_rate
     const dog_pickup_fee_override = dogResult.rows[0].pickup_fee_override
     const dog_dropoff_fee_override = dogResult.rows[0].dropoff_fee_override
 

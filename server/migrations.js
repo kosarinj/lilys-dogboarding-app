@@ -184,6 +184,19 @@ export async function runMigrations() {
     `)
     console.log('✓ Added custom_daily_rate to dogs')
 
+    // Split the dog's custom rate into boarding (custom_daily_rate) and daycare
+    // (custom_daycare_rate). Until now the one override priced both, so the first
+    // time the column appears, copy it across to leave existing prices unchanged.
+    const daycareCol = await query(`
+      SELECT 1 FROM information_schema.columns
+      WHERE table_name = 'dogs' AND column_name = 'custom_daycare_rate'
+    `)
+    if (daycareCol.rows.length === 0) {
+      await query('ALTER TABLE dogs ADD COLUMN IF NOT EXISTS custom_daycare_rate DECIMAL(10,2)')
+      await query('UPDATE dogs SET custom_daycare_rate = custom_daily_rate WHERE custom_daily_rate IS NOT NULL')
+      console.log('✓ Added custom_daycare_rate to dogs (copied from custom_daily_rate)')
+    }
+
     // Add puppy fee settings
     await query(`
       INSERT INTO settings (setting_key, setting_value, description)

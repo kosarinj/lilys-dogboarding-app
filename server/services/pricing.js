@@ -63,15 +63,17 @@ export async function quoteStay({
   extra_charge = 0, is_puppy = false,
 }) {
   const dogResult = await query(
-    'SELECT size, custom_daily_rate, pickup_fee_override, dropoff_fee_override FROM dogs WHERE id = $1',
+    'SELECT size, custom_daily_rate, custom_daycare_rate, pickup_fee_override, dropoff_fee_override FROM dogs WHERE id = $1',
     [dog_id]
   )
   if (dogResult.rows.length === 0) throw new Error('Dog not found')
   const dog = dogResult.rows[0]
 
+  // custom_daily_rate is the dog's boarding rate; custom_daycare_rate its daycare rate
+  const custom_rate = stay_type === 'daycare' ? dog.custom_daycare_rate : dog.custom_daily_rate
   let daily_rate
-  if (dog.custom_daily_rate != null) {
-    daily_rate = parseFloat(dog.custom_daily_rate)
+  if (custom_rate != null) {
+    daily_rate = parseFloat(custom_rate)
   } else {
     const rateResult = await query(
       'SELECT price_per_day FROM rates WHERE dog_size = $1 AND rate_type = $2 AND service_type = $3',

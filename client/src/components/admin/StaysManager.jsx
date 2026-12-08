@@ -3,6 +3,11 @@ import api, { staysAPI, dogsAPI, settingsAPI, ratesAPI } from '../../utils/api'
 import './admin.css'
 import { stayTotal } from '../../utils/stayTotal'
 
+// A dog's own rate for this kind of stay: custom_daily_rate is its boarding
+// rate, custom_daycare_rate its daycare rate. null means use the size-based rate.
+const dogCustomRate = (dog, stayType) =>
+  (stayType === 'daycare' ? dog?.custom_daycare_rate : dog?.custom_daily_rate) ?? null
+
 function StaysManager() {
   const [stays, setStays] = useState([])
   const [dogs, setDogs] = useState([])
@@ -334,10 +339,10 @@ function StaysManager() {
       const selectedDog = dogs.find(d => d.id === parseInt(formData.dog_id))
       if (!selectedDog) return null
 
-      // Mirror server logic: custom_daily_rate on the dog always wins, regardless of rate_type
+      // Mirror server logic: the dog's custom rate for this stay type always wins, regardless of rate_type
       let dailyRate
-      if (selectedDog.custom_daily_rate != null) {
-        dailyRate = parseFloat(selectedDog.custom_daily_rate)
+      if (dogCustomRate(selectedDog, formData.stay_type) != null) {
+        dailyRate = parseFloat(dogCustomRate(selectedDog, formData.stay_type))
       } else {
         const lookupRateType = formData.rate_type === 'custom' ? 'regular' : formData.rate_type
         const rate = rates.find(r =>
@@ -513,7 +518,18 @@ function StaysManager() {
                 <select
                   className="form-select"
                   value={formData.stay_type}
-                  onChange={(e) => setFormData({ ...formData, stay_type: e.target.value })}
+                  onChange={(e) => {
+                    const updates = { stay_type: e.target.value }
+                    // Boarding and daycare carry separate custom rates; drop a custom
+                    // selection the new type has no rate for, and its auto-set price.
+                    const selectedDog = dogs.find(d => d.id === parseInt(formData.dog_id))
+                    if (formData.rate_type === 'custom') {
+                      updates.special_price = ''
+                      updates.special_price_comments = ''
+                      if (dogCustomRate(selectedDog, e.target.value) == null) updates.rate_type = 'regular'
+                    }
+                    setFormData({ ...formData, ...updates })
+                  }}
                   required
                 >
                   <option value="boarding">Boarding</option>
@@ -532,8 +548,8 @@ function StaysManager() {
 
                     if (newRateType === 'custom') {
                       const selectedDog = dogs.find(d => d.id === parseInt(formData.dog_id))
-                      if (selectedDog?.custom_daily_rate) {
-                        const customRate = parseFloat(selectedDog.custom_daily_rate)
+                      if (dogCustomRate(selectedDog, formData.stay_type)) {
+                        const customRate = parseFloat(dogCustomRate(selectedDog, formData.stay_type))
                         // Calculate days for special price
                         let days = 0
                         if (formData.stay_type === 'daycare' && formData.days_count) {
@@ -563,8 +579,8 @@ function StaysManager() {
                   <option value="holiday">Holiday Rate</option>
                   {(() => {
                     const selectedDog = dogs.find(d => d.id === parseInt(formData.dog_id))
-                    return selectedDog?.custom_daily_rate ? (
-                      <option value="custom">Custom Rate (${parseFloat(selectedDog.custom_daily_rate).toFixed(0)}/day)</option>
+                    return dogCustomRate(selectedDog, formData.stay_type) ? (
+                      <option value="custom">Custom Rate (${parseFloat(dogCustomRate(selectedDog, formData.stay_type)).toFixed(0)}/day)</option>
                     ) : null
                   })()}
                 </select>

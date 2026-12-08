@@ -40,11 +40,11 @@ router.get('/:id', async (req, res) => {
 // POST /api/dogs
 router.post('/', async (req, res) => {
   try {
-    const { customer_id, name, breed, age, age_months, location, size, status, food_preferences, behavioral_notes, special_instructions, photo_url, pickup_fee_override, dropoff_fee_override, custom_daily_rate } = req.body
+    const { customer_id, name, breed, age, age_months, location, size, status, food_preferences, behavioral_notes, special_instructions, photo_url, pickup_fee_override, dropoff_fee_override, custom_daily_rate, custom_daycare_rate } = req.body
     const result = await query(
-      `INSERT INTO dogs (customer_id, name, breed, age, age_months, location, size, status, food_preferences, behavioral_notes, special_instructions, photo_url, pickup_fee_override, dropoff_fee_override, custom_daily_rate)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING *`,
-      [customer_id, name, breed, age, age_months, location, size, status || 'active', food_preferences, behavioral_notes, special_instructions, photo_url, pickup_fee_override, dropoff_fee_override, custom_daily_rate]
+      `INSERT INTO dogs (customer_id, name, breed, age, age_months, location, size, status, food_preferences, behavioral_notes, special_instructions, photo_url, pickup_fee_override, dropoff_fee_override, custom_daily_rate, custom_daycare_rate)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING *`,
+      [customer_id, name, breed, age, age_months, location, size, status || 'active', food_preferences, behavioral_notes, special_instructions, photo_url, pickup_fee_override, dropoff_fee_override, custom_daily_rate, custom_daycare_rate]
     )
     res.status(201).json(result.rows[0])
   } catch (error) {
@@ -56,14 +56,14 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
   try {
     const { id } = req.params
-    const { name, breed, age, age_months, location, size, status, food_preferences, behavioral_notes, special_instructions, photo_url, pickup_fee_override, dropoff_fee_override, custom_daily_rate } = req.body
+    const { name, breed, age, age_months, location, size, status, food_preferences, behavioral_notes, special_instructions, photo_url, pickup_fee_override, dropoff_fee_override, custom_daily_rate, custom_daycare_rate } = req.body
     const result = await query(
       `UPDATE dogs SET name = $1, breed = $2, age = $3, age_months = $4, location = $5, size = $6,
        status = $7, food_preferences = $8, behavioral_notes = $9, special_instructions = $10, photo_url = $11,
-       pickup_fee_override = $12, dropoff_fee_override = $13, custom_daily_rate = $14,
+       pickup_fee_override = $12, dropoff_fee_override = $13, custom_daily_rate = $14, custom_daycare_rate = $15,
        updated_at = CURRENT_TIMESTAMP
-       WHERE id = $15 RETURNING *`,
-      [name, breed, age, age_months, location, size, status || 'active', food_preferences, behavioral_notes, special_instructions, photo_url, pickup_fee_override, dropoff_fee_override, custom_daily_rate, id]
+       WHERE id = $16 RETURNING *`,
+      [name, breed, age, age_months, location, size, status || 'active', food_preferences, behavioral_notes, special_instructions, photo_url, pickup_fee_override, dropoff_fee_override, custom_daily_rate, custom_daycare_rate, id]
     )
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Dog not found' })
@@ -95,7 +95,8 @@ router.post('/migrate', async (req, res) => {
       { column: 'status', type: 'VARCHAR(20) DEFAULT \'active\'' },
       { column: 'pickup_fee_override', type: 'DECIMAL(10,2)' },
       { column: 'dropoff_fee_override', type: 'DECIMAL(10,2)' },
-      { column: 'custom_daily_rate', type: 'DECIMAL(10,2)' }
+      { column: 'custom_daily_rate', type: 'DECIMAL(10,2)' },
+      { column: 'custom_daycare_rate', type: 'DECIMAL(10,2)' }
     ]
 
     let added = []

@@ -20,6 +20,7 @@ function DogsManager() {
     size: 'medium',
     status: 'active',
     custom_daily_rate: '',
+    custom_daycare_rate: '',
     pickup_fee_override: '',
     dropoff_fee_override: '',
     food_preferences: '',
@@ -62,6 +63,7 @@ function DogsManager() {
         age: formData.age ? parseInt(formData.age) : null,
         age_months: formData.age_months ? parseInt(formData.age_months) : null,
         custom_daily_rate: formData.custom_daily_rate ? parseFloat(formData.custom_daily_rate) : null,
+        custom_daycare_rate: formData.custom_daycare_rate ? parseFloat(formData.custom_daycare_rate) : null,
         pickup_fee_override: formData.pickup_fee_override ? parseFloat(formData.pickup_fee_override) : null,
         dropoff_fee_override: formData.dropoff_fee_override ? parseFloat(formData.dropoff_fee_override) : null
       }
@@ -82,6 +84,7 @@ function DogsManager() {
         size: 'medium',
         status: 'active',
         custom_daily_rate: '',
+        custom_daycare_rate: '',
         pickup_fee_override: '',
         dropoff_fee_override: '',
         food_preferences: '',
@@ -127,6 +130,7 @@ function DogsManager() {
       size: dog.size,
       status: dog.status || 'active',
       custom_daily_rate: dog.custom_daily_rate || '',
+      custom_daycare_rate: dog.custom_daycare_rate || '',
       pickup_fee_override: dog.pickup_fee_override || '',
       dropoff_fee_override: dog.dropoff_fee_override || '',
       food_preferences: dog.food_preferences || '',
@@ -160,6 +164,7 @@ function DogsManager() {
       size: 'medium',
       status: 'active',
       custom_daily_rate: '',
+      custom_daycare_rate: '',
       pickup_fee_override: '',
       dropoff_fee_override: '',
       food_preferences: '',
@@ -384,21 +389,35 @@ function DogsManager() {
               </select>
             </div>
 
-            <div className="form-group">
-              <label className="form-label">Custom Daily Rate Override</label>
-              <input
-                type="number"
-                className="form-input"
-                value={formData.custom_daily_rate}
-                onChange={(e) => setFormData({ ...formData, custom_daily_rate: e.target.value })}
-                min="0"
-                step="0.01"
-                placeholder="Leave blank to use size-based rate"
-              />
-              <small style={{ fontSize: '12px', color: '#666', marginTop: '4px', display: 'block' }}>
-                If set, this rate will be used instead of the standard rate based on dog size. Useful for puppies or special pricing.
-              </small>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+              <div className="form-group">
+                <label className="form-label">Custom Boarding Rate (per day)</label>
+                <input
+                  type="number"
+                  className="form-input"
+                  value={formData.custom_daily_rate}
+                  onChange={(e) => setFormData({ ...formData, custom_daily_rate: e.target.value })}
+                  min="0"
+                  step="0.01"
+                  placeholder="Leave blank to use size-based rate"
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Custom Daycare Rate (per day)</label>
+                <input
+                  type="number"
+                  className="form-input"
+                  value={formData.custom_daycare_rate}
+                  onChange={(e) => setFormData({ ...formData, custom_daycare_rate: e.target.value })}
+                  min="0"
+                  step="0.01"
+                  placeholder="Leave blank to use size-based rate"
+                />
+              </div>
             </div>
+            <small style={{ fontSize: '12px', color: '#666', marginTop: '-12px', marginBottom: '16px', display: 'block' }}>
+              If set, the boarding rate is used for boarding stays and the daycare rate for daycare, instead of the standard rate based on dog size.
+            </small>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
               <div className="form-group">
