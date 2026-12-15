@@ -52,42 +52,83 @@ export async function getHolidaySurcharge() {
  * Returns the nights themselves rather than just a count, so a bill can say
  * WHICH holidays are being charged for. "Holiday surcharge $34" invites a
  * question; "Christmas Eve, Christmas Day" answers it before it's asked.
+ *
+ * Two per-case adjustments, both optional so a bare date-range call (the
+ * public calendar preview) still works:
+ *
+ *  - The dog's own holiday rate (dogs.custom_holiday_rate, e.g. Cedar $94).
+ *    For boarding it is the whole price of a holiday night, so the extra on
+ *    top of the stay's ordinary daily_rate is (holiday rate − daily rate)
+ *    instead of the flat surcharge. Needs dog_id and daily_rate.
+ *  - Holidays skipped on this stay (stays.skipped_holidays, e.g. Remi): those
+ *    nights add nothing and bill at the stay's ordinary (or override) rate.
+ *
+ * `nights` is what is charged; `skipped` is what was waived; `all` is both.
  */
-export async function holidayChargeForStay({ check_in_date, check_out_date, contracts = 1 }) {
+export async function holidayChargeForStay({
+  check_in_date, check_out_date, contracts = 1,
+  dog_id = null, stay_type = 'boarding', daily_rate = null, skipped_holidays = null,
+}) {
   const from = isoDate(check_in_date)
   const to = isoDate(check_out_date)
+
+  let all
   if (!from || !to || to <= from) {
     // A same-day daycare visit has no overnight, but the day itself can still
     // be a holiday — charge that one day when it is.
-    const sameDay = await holidaysBetween(from, from)
-    const rate = await getHolidaySurcharge()
-    return {
-      nights: sameDay,
-      count: sameDay.length,
-      perNight: rate,
-      total: Math.round(sameDay.length * rate * contracts * 100) / 100,
+    all = mergeByDate(await holidaysBetween(from, from))
+  } else {
+    // Up to but not including check-out.
+    all = mergeByDate(await holidaysBetween(from, addDays(to, -1)))
+  }
+
+  const skip = new Set((skipped_holidays || []).map(isoDate))
+  const nights = all.filter(n => !skip.has(n.date))
+  const skipped = all.filter(n => skip.has(n.date))
+
+  const surcharge = await getHolidaySurcharge()
+  let rate = surcharge
+  let customRate = null
+  if (dog_id && stay_type !== 'daycare') {
+    const d = await query('SELECT custom_holiday_rate FROM dogs WHERE id = $1', [dog_id])
+    const v = d.rows[0]?.custom_holiday_rate
+    if (v != null && daily_rate != null && Number.isFinite(Number(daily_rate))) {
+      customRate = Number(v)
+      rate = Math.max(0, Math.round((customRate - Number(daily_rate)) * 100) / 100)
     }
   }
 
-  // Up to but not including check-out.
-  const dayBefore = addDays(to, -1)
-  const found = await holidaysBetween(from, dayBefore)
+  return {
+    nights,
+    skipped,
+    all,
+    count: nights.length,
+    perNight: rate,
+    customRate,
+    total: Math.round(nights.length * rate * contracts * 100) / 100,
+  }
+}
 
-  // Two holidays can share a date (Christmas Eve and a custom one). A night is
-  // charged once however many names it carries.
+// Two holidays can share a date (Christmas Eve and a custom one). A night is
+// charged once however many names it carries.
+function mergeByDate(found) {
   const byDate = new Map()
   found.forEach(h => {
     if (!byDate.has(h.date)) byDate.set(h.date, h.name)
     else byDate.set(h.date, `${byDate.get(h.date)} / ${h.name}`)
   })
-  const nights = [...byDate.entries()].map(([date, name]) => ({ date, name }))
+  return [...byDate.entries()].map(([date, name]) => ({ date, name }))
+}
 
-  const rate = await getHolidaySurcharge()
+/** The pricing inputs holidayChargeForStay needs, from a stays row. */
+export function holidayInputs(stay) {
   return {
-    nights,
-    count: nights.length,
-    perNight: rate,
-    total: Math.round(nights.length * rate * contracts * 100) / 100,
+    check_in_date: stay.check_in_date,
+    check_out_date: stay.check_out_date,
+    dog_id: stay.dog_id,
+    stay_type: stay.stay_type,
+    daily_rate: stay.daily_rate,
+    skipped_holidays: stay.skipped_holidays,
   }
 }
 
@@ -109,7 +150,8 @@ function addDays(isoDate, n) {
  */
 export async function syncHolidayFee(stayId) {
   const r = await query(
-    `SELECT id, check_in_date, check_out_date, status FROM stays WHERE id = $1`,
+    `SELECT id, check_in_date, check_out_date, status, dog_id, stay_type, daily_rate, skipped_holidays
+     FROM stays WHERE id = $1`,
     [stayId]
   )
   const stay = r.rows[0]
@@ -119,7 +161,7 @@ export async function syncHolidayFee(stayId) {
   // calendar change would silently rewrite history.
   if (stay.status === 'cancelled') return 0
 
-  const h = await holidayChargeForStay(stay)
+  const h = await holidayChargeForStay(holidayInputs(stay))
   const note = h.nights.map(n => n.name).join(', ') || null
   await query(
     `UPDATE stays SET holiday_fee = $2, holiday_note = $3 WHERE id = $1`,

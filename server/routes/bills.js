@@ -1,7 +1,7 @@
 import express from 'express'
 import { query } from '../models/db.js'
 import { requireAuth } from '../middleware/auth.js'
-import { holidayChargeForStay, syncHolidayFee } from '../services/holidays.js'
+import { holidayChargeForStay, holidayInputs, syncHolidayFee } from '../services/holidays.js'
 import twilio from 'twilio'
 
 const router = express.Router()
@@ -94,7 +94,7 @@ router.get('/unbilled/stays', requireAuth, async (req, res) => {
     // silently bills higher than the number Lily just ticked.
     const stays = []
     for (const stay of result.rows) {
-      const h = await holidayChargeForStay(stay)
+      const h = await holidayChargeForStay(holidayInputs(stay))
       stays.push({
         ...stay,
         holiday_nights: h.nights,
@@ -244,10 +244,7 @@ router.post('/', requireAuth, async (req, res) => {
     // booking time.
     const holidayLines = []
     for (const stay of stays) {
-      const h = await holidayChargeForStay({
-        check_in_date: stay.check_in_date,
-        check_out_date: stay.check_out_date,
-      })
+      const h = await holidayChargeForStay(holidayInputs(stay))
       // Keep the stay in step with what the bill just decided, so "total booked"
       // and the invoice can't disagree about the same stay.
       await syncHolidayFee(stay.id)
@@ -293,12 +290,17 @@ router.post('/', requireAuth, async (req, res) => {
       // Named rather than just counted: "Holiday surcharge $34" invites a
       // question, "Christmas Eve, Christmas Day" answers it first.
       const which = h.nights.map(n => n.name).join(', ')
+      // A dog with its own holiday rate: the line is the top-up from the
+      // stay's ordinary rate to that rate, so say what the rate is.
+      const label = h.customRate != null
+        ? `Holiday rate ($${h.customRate.toFixed(2)}/night) — ${which}`
+        : `Holiday surcharge — ${which}`
       await query(`
         INSERT INTO bill_items (bill_id, stay_id, description, quantity, unit_price, total_price, item_type)
         VALUES ($1, $2, $3, $4, $5, $6, 'holiday')
       `, [
         bill.id, h.stay.id,
-        `Holiday surcharge — ${which}`,
+        label,
         h.count, h.perNight, h.total,
       ])
     }

@@ -361,7 +361,9 @@ async function buildQuote(customer, body) {
   // Holiday nights, shown before they commit. Quoting without this and billing
   // with it is how a customer gets a bill that doesn't match the number they
   // agreed to — and with cards on, a hold that doesn't cover what's owed.
-  const holiday = await holidayChargeForStay({ check_in_date, check_out_date })
+  const holiday = await holidayChargeForStay({
+    check_in_date, check_out_date, dog_id, stay_type, daily_rate: priced.daily_rate,
+  })
 
   return {
     ...priced,

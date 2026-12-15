@@ -29,6 +29,10 @@ const stayTotal = (stay) =>
 
 const router = express.Router()
 
+// Holiday dates to waive on a stay: 'YYYY-MM-DD' strings only, de-duplicated.
+const cleanSkipped = (list) =>
+  [...new Set(list.map(d => String(d).slice(0, 10)).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)))]
+
 // Helper function to get fees from settings
 async function getFees() {
   const result = await query(`SELECT setting_key, setting_value FROM settings WHERE setting_key IN (
@@ -316,6 +320,11 @@ router.post('/', async (req, res) => {
     // waiting for a bill — this stay is about to be shown, texted about and
     // counted, and all three need the real number.
     const created = result.rows[0]
+    if (Array.isArray(req.body.skipped_holidays)) {
+      const r2 = await query(`UPDATE stays SET skipped_holidays = $2 WHERE id = $1 RETURNING skipped_holidays`,
+        [created.id, cleanSkipped(req.body.skipped_holidays)])
+      created.skipped_holidays = r2.rows[0].skipped_holidays
+    }
     created.holiday_fee = await syncHolidayFee(created.id)
     res.status(201).json(created)
   } catch (error) {
@@ -450,6 +459,12 @@ router.put('/:id', async (req, res) => {
     }
     // Dates may have moved on or off a holiday.
     const updated = result.rows[0]
+    // Left alone when the caller doesn't send it, so an older form can't wipe it.
+    if (Array.isArray(req.body.skipped_holidays)) {
+      const r2 = await query(`UPDATE stays SET skipped_holidays = $2 WHERE id = $1 RETURNING skipped_holidays`,
+        [updated.id, cleanSkipped(req.body.skipped_holidays)])
+      updated.skipped_holidays = r2.rows[0].skipped_holidays
+    }
     updated.holiday_fee = await syncHolidayFee(updated.id)
     res.json(updated)
   } catch (error) {
@@ -663,7 +678,10 @@ router.patch('/requests/:id', async (req, res) => {
     // part of what these dates now cost. Comparing the hold against boarding
     // alone understated the shortfall by exactly the amount most likely to
     // cause one.
-    const holiday = await holidayChargeForStay({ check_in_date, check_out_date })
+    const holiday = await holidayChargeForStay({
+      check_in_date, check_out_date, dog_id: stay.dog_id, stay_type: stay.stay_type,
+      daily_rate: priced.daily_rate, skipped_holidays: stay.skipped_holidays,
+    })
     const owed = priced.total_cost + holiday.total
 
     // A held card caps what can ever be collected — Stripe won't capture above

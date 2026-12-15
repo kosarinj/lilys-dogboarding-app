@@ -43,12 +43,26 @@ function StaysManager() {
     extra_charge: '',
     extra_charge_comments: '',
     rover: false,
-    is_puppy: false
+    is_puppy: false,
+    skip_holidays: false,
+    skipped_holidays: []
   })
 
   useEffect(() => {
     loadData()
   }, [])
+
+  // Holidays that fall on this stay's nights, for the Skip Holidays checklist.
+  const [stayHolidays, setStayHolidays] = useState([])
+  useEffect(() => {
+    const { check_in_date: from, check_out_date: to } = formData
+    if (!showForm || !from || !to) { setStayHolidays([]); return }
+    let live = true
+    api.get(`/holidays/preview/range?from=${from}&to=${to}`)
+      .then(r => { if (live) setStayHolidays(r.data?.all || []) })
+      .catch(() => { if (live) setStayHolidays([]) })
+    return () => { live = false }
+  }, [showForm, formData.check_in_date, formData.check_out_date])
 
   const loadData = async () => {
     try {
@@ -95,6 +109,9 @@ function StaysManager() {
     try {
       // Map 'custom' rate_type to 'regular' for DB (custom uses special_price instead)
       const submitData = { ...formData }
+      // Skip Holidays off means nothing is waived, whatever is still ticked.
+      submitData.skipped_holidays = formData.skip_holidays ? formData.skipped_holidays : []
+      delete submitData.skip_holidays
       if (submitData.rate_type === 'custom') {
         submitData.rate_type = 'regular'
       }
@@ -123,7 +140,9 @@ function StaysManager() {
         extra_charge: '',
         extra_charge_comments: '',
         rover: false,
-        is_puppy: false
+        is_puppy: false,
+        skip_holidays: false,
+        skipped_holidays: []
       })
       setShowForm(false)
       setEditingStay(null)
@@ -154,7 +173,9 @@ function StaysManager() {
       extra_charge: stay.extra_charge || '',
       extra_charge_comments: stay.extra_charge_comments || '',
       rover: stay.rover || false,
-      is_puppy: stay.is_puppy || false
+      is_puppy: stay.is_puppy || false,
+      skip_holidays: (stay.skipped_holidays || []).length > 0,
+      skipped_holidays: stay.skipped_holidays || []
     })
     setShowForm(true)
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -215,7 +236,9 @@ function StaysManager() {
       extra_charge: '',
       extra_charge_comments: '',
       rover: false,
-      is_puppy: false
+      is_puppy: false,
+      skip_holidays: false,
+      skipped_holidays: []
     })
     setShowForm(false)
     setEditingStay(null)
@@ -607,6 +630,53 @@ function StaysManager() {
                 </div>
               )}
             </div>
+
+            {stayHolidays.length > 0 && (
+              <div className="form-group" style={{ background: '#fdf6ec', border: '1px solid #f0d9b5', borderRadius: 8, padding: '12px 14px' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={formData.skip_holidays}
+                    onChange={(e) => setFormData({
+                      ...formData,
+                      skip_holidays: e.target.checked,
+                      // Turning it on ticks every holiday on the stay; untick any to keep charging it.
+                      skipped_holidays: e.target.checked && formData.skipped_holidays.length === 0
+                        ? stayHolidays.map(h => h.date)
+                        : formData.skipped_holidays
+                    })}
+                  />
+                  🎄 Skip Holidays
+                </label>
+                {formData.skip_holidays && (
+                  <div style={{ marginTop: 8, paddingLeft: 26 }}>
+                    {stayHolidays.map(h => {
+                      const on = formData.skipped_holidays.includes(h.date)
+                      const [y, m, d] = h.date.split('-').map(Number)
+                      const label = new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+                      return (
+                        <label key={h.date} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', margin: '4px 0' }}>
+                          <input
+                            type="checkbox"
+                            checked={on}
+                            onChange={() => setFormData({
+                              ...formData,
+                              skipped_holidays: on
+                                ? formData.skipped_holidays.filter(x => x !== h.date)
+                                : [...formData.skipped_holidays, h.date]
+                            })}
+                          />
+                          {h.name} <span style={{ color: '#7f8c8d' }}>({label})</span>
+                        </label>
+                      )
+                    })}
+                    <p style={{ fontSize: '12px', color: '#7f8c8d', margin: '6px 0 0' }}>
+                      Checked holidays are charged at the regular (or override) rate — no holiday charge.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
 
             {formData.stay_type === 'daycare' && (
               <div className="form-group">

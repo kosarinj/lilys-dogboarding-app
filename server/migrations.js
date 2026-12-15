@@ -197,6 +197,10 @@ export async function runMigrations() {
       console.log('✓ Added custom_daycare_rate to dogs (copied from custom_daily_rate)')
     }
 
+    // A dog's own price for a holiday night (e.g. Cedar at $94). When set it
+    // replaces "regular rate + holiday surcharge" for that dog's boarding.
+    await query('ALTER TABLE dogs ADD COLUMN IF NOT EXISTS custom_holiday_rate DECIMAL(10,2)')
+
     // Add puppy fee settings
     await query(`
       INSERT INTO settings (setting_key, setting_value, description)
@@ -405,6 +409,9 @@ export async function runMigrations() {
     await query(`ALTER TABLE stays ADD COLUMN IF NOT EXISTS holiday_fee DECIMAL(10,2) DEFAULT 0`)
     await query(`ALTER TABLE stays ADD COLUMN IF NOT EXISTS holiday_note VARCHAR(255)`)
     await query(`UPDATE stays SET holiday_fee = 0 WHERE holiday_fee IS NULL`)
+    // Holidays she has chosen not to charge for on one stay (e.g. Remi):
+    // those nights bill at the stay's ordinary rate. Stored as dates.
+    await query(`ALTER TABLE stays ADD COLUMN IF NOT EXISTS skipped_holidays TEXT[] DEFAULT '{}'`)
 
     // Data repair, so it gets its own guard — the migrations below are
     // schema and must still run if a stay in here has something odd about it.
