@@ -200,6 +200,8 @@ export async function runMigrations() {
     // A dog's own price for a holiday night (e.g. Cedar at $94). When set it
     // replaces "regular rate + holiday surcharge" for that dog's boarding.
     await query('ALTER TABLE dogs ADD COLUMN IF NOT EXISTS custom_holiday_rate DECIMAL(10,2)')
+    // The same for a holiday day of daycare.
+    await query('ALTER TABLE dogs ADD COLUMN IF NOT EXISTS custom_daycare_holiday_rate DECIMAL(10,2)')
 
     // Add puppy fee settings
     await query(`

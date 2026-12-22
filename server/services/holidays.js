@@ -56,8 +56,9 @@ export async function getHolidaySurcharge() {
  * Two per-case adjustments, both optional so a bare date-range call (the
  * public calendar preview) still works:
  *
- *  - The dog's own holiday rate (dogs.custom_holiday_rate, e.g. Cedar $94).
- *    For boarding it is the whole price of a holiday night, so the extra on
+ *  - The dog's own holiday rate (dogs.custom_holiday_rate for boarding, e.g.
+ *    Cedar $94; dogs.custom_daycare_holiday_rate for daycare). It is the whole
+ *    price of a holiday day, so the extra on
  *    top of the stay's ordinary daily_rate is (holiday rate − daily rate)
  *    instead of the flat surcharge. Needs dog_id and daily_rate.
  *  - Holidays skipped on this stay (stays.skipped_holidays, e.g. Remi): those
@@ -89,9 +90,10 @@ export async function holidayChargeForStay({
   const surcharge = await getHolidaySurcharge()
   let rate = surcharge
   let customRate = null
-  if (dog_id && stay_type !== 'daycare') {
-    const d = await query('SELECT custom_holiday_rate FROM dogs WHERE id = $1', [dog_id])
-    const v = d.rows[0]?.custom_holiday_rate
+  if (dog_id) {
+    // Boarding and daycare each have their own holiday rate on the dog.
+    const d = await query('SELECT custom_holiday_rate, custom_daycare_holiday_rate FROM dogs WHERE id = $1', [dog_id])
+    const v = stay_type === 'daycare' ? d.rows[0]?.custom_daycare_holiday_rate : d.rows[0]?.custom_holiday_rate
     if (v != null && daily_rate != null && Number.isFinite(Number(daily_rate))) {
       customRate = Number(v)
       rate = Math.max(0, Math.round((customRate - Number(daily_rate)) * 100) / 100)

@@ -22,6 +22,7 @@ function DogsManager() {
     custom_daily_rate: '',
     custom_daycare_rate: '',
     custom_holiday_rate: '',
+    custom_daycare_holiday_rate: '',
     pickup_fee_override: '',
     dropoff_fee_override: '',
     food_preferences: '',
@@ -66,6 +67,7 @@ function DogsManager() {
         custom_daily_rate: formData.custom_daily_rate ? parseFloat(formData.custom_daily_rate) : null,
         custom_daycare_rate: formData.custom_daycare_rate ? parseFloat(formData.custom_daycare_rate) : null,
         custom_holiday_rate: formData.custom_holiday_rate ? parseFloat(formData.custom_holiday_rate) : null,
+        custom_daycare_holiday_rate: formData.custom_daycare_holiday_rate ? parseFloat(formData.custom_daycare_holiday_rate) : null,
         pickup_fee_override: formData.pickup_fee_override ? parseFloat(formData.pickup_fee_override) : null,
         dropoff_fee_override: formData.dropoff_fee_override ? parseFloat(formData.dropoff_fee_override) : null
       }
@@ -88,6 +90,7 @@ function DogsManager() {
         custom_daily_rate: '',
         custom_daycare_rate: '',
     custom_holiday_rate: '',
+    custom_daycare_holiday_rate: '',
         pickup_fee_override: '',
         dropoff_fee_override: '',
         food_preferences: '',
@@ -135,6 +138,7 @@ function DogsManager() {
       custom_daily_rate: dog.custom_daily_rate || '',
       custom_daycare_rate: dog.custom_daycare_rate || '',
       custom_holiday_rate: dog.custom_holiday_rate || '',
+      custom_daycare_holiday_rate: dog.custom_daycare_holiday_rate || '',
       pickup_fee_override: dog.pickup_fee_override || '',
       dropoff_fee_override: dog.dropoff_fee_override || '',
       food_preferences: dog.food_preferences || '',
@@ -170,6 +174,7 @@ function DogsManager() {
       custom_daily_rate: '',
       custom_daycare_rate: '',
     custom_holiday_rate: '',
+    custom_daycare_holiday_rate: '',
       pickup_fee_override: '',
       dropoff_fee_override: '',
       food_preferences: '',
@@ -394,50 +399,42 @@ function DogsManager() {
               </select>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
-              <div className="form-group">
-                <label className="form-label">Custom Boarding Rate (per day)</label>
-                <input
-                  type="number"
-                  className="form-input"
-                  value={formData.custom_daily_rate}
-                  onChange={(e) => setFormData({ ...formData, custom_daily_rate: e.target.value })}
-                  min="0"
-                  step="0.01"
-                  placeholder="Leave blank to use size-based rate"
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Custom Daycare Rate (per day)</label>
-                <input
-                  type="number"
-                  className="form-input"
-                  value={formData.custom_daycare_rate}
-                  onChange={(e) => setFormData({ ...formData, custom_daycare_rate: e.target.value })}
-                  min="0"
-                  step="0.01"
-                  placeholder="Leave blank to use size-based rate"
-                />
-              </div>
-            </div>
-            <small style={{ fontSize: '12px', color: '#666', marginTop: '-12px', marginBottom: '16px', display: 'block' }}>
-              If set, the boarding rate is used for boarding stays and the daycare rate for daycare, instead of the standard rate based on dog size.
-            </small>
-
+            {/* Custom rates: Boarding and Daycare, each Regular and Holiday */}
             <div className="form-group">
-              <label className="form-label">🎄 Custom Holiday Rate (per night)</label>
-              <input
-                type="number"
-                className="form-input"
-                value={formData.custom_holiday_rate}
-                onChange={(e) => setFormData({ ...formData, custom_holiday_rate: e.target.value })}
-                min="0"
-                step="0.01"
-                placeholder="Leave blank to use regular rate + holiday surcharge"
-                style={{ maxWidth: 320 }}
-              />
-              <small style={{ fontSize: '12px', color: '#666', display: 'block', marginTop: 4 }}>
-                If set, each holiday night of a boarding stay is charged at this rate instead of the regular rate plus the holiday surcharge.
+              <label className="form-label">Custom Rates</label>
+              <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr 1fr', gap: '10px 16px', alignItems: 'center' }}>
+                <span />
+                <span style={{ fontSize: 13, fontWeight: 600, color: '#555' }}>📅 Regular (per day)</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: '#555' }}>🎄 Holiday (per day)</span>
+                {[
+                  { label: '🏠 Boarding', regular: 'custom_daily_rate', holiday: 'custom_holiday_rate' },
+                  { label: '☀️ Day Care', regular: 'custom_daycare_rate', holiday: 'custom_daycare_holiday_rate' },
+                ].map(row => [
+                  <span key={row.label + '-l'} style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{row.label}</span>,
+                  <input
+                    key={row.label + '-r'}
+                    type="number"
+                    className="form-input"
+                    value={formData[row.regular]}
+                    onChange={(e) => setFormData({ ...formData, [row.regular]: e.target.value })}
+                    min="0"
+                    step="0.01"
+                    placeholder="Size-based rate"
+                  />,
+                  <input
+                    key={row.label + '-h'}
+                    type="number"
+                    className="form-input"
+                    value={formData[row.holiday]}
+                    onChange={(e) => setFormData({ ...formData, [row.holiday]: e.target.value })}
+                    min="0"
+                    step="0.01"
+                    placeholder="Regular + holiday surcharge"
+                  />,
+                ])}
+              </div>
+              <small style={{ fontSize: '12px', color: '#666', display: 'block', marginTop: 6 }}>
+                Leave any box blank to use the standard price. Regular replaces the size-based rate; Holiday is the whole price of a holiday day for that service, instead of the regular rate plus the holiday surcharge.
               </small>
             </div>
 
