@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react'
-import { ratesAPI } from '../../utils/api'
+import { settingsAPI } from '../../utils/api'
 import { authHeader } from '../../utils/auth'
 import PayButtons from '../shared/PayButtons'
 import PreviousBalance from '../shared/PreviousBalance'
 import './admin.css'
 
 function InvoiceView({ bill, onClose }) {
-  const [rates, setRates] = useState([])
+  // The flat holiday surcharge (Holidays page setting), for the Rate Information note.
+  const [holidaySurcharge, setHolidaySurcharge] = useState(null)
 
   // What's still owed, exactly as the customer's own copy works it out, so the
   // invoice she's looking at and the one they open can't disagree.
@@ -17,26 +18,14 @@ function InvoiceView({ bill, onClose }) {
   const totalDue = amountDue + previousBalance
 
   useEffect(() => {
-    const loadRates = async () => {
-      try {
-        const res = await ratesAPI.getAll()
-        setRates(res.data)
-      } catch (err) {
-        console.error('Failed to load rates:', err)
-      }
-    }
-    loadRates()
+    settingsAPI.getByKey('holiday_surcharge_per_day')
+      .then(res => {
+        const v = Number(res.data?.setting_value)
+        setHolidaySurcharge(Number.isFinite(v) ? v : null)
+      })
+      .catch(err => console.error('Failed to load holiday surcharge:', err))
   }, [])
 
-  // Helper to get holiday rate for a service type and size
-  const getHolidayRate = (serviceType, size = 'medium') => {
-    const rate = rates.find(r =>
-      r.service_type === serviceType &&
-      r.rate_type === 'holiday' &&
-      r.dog_size === size
-    )
-    return rate ? parseFloat(rate.price_per_day) : null
-  }
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A'
 
@@ -654,10 +643,9 @@ function InvoiceView({ bill, onClose }) {
             </div>
             <div style={{ marginBottom: '8px' }}>
               <strong>Holiday Rates:</strong>
-              <ul style={{ margin: '4px 0', paddingLeft: '20px' }}>
-                <li>Day Care: {getHolidayRate('daycare') ? `$${getHolidayRate('daycare').toFixed(0)}/day` : 'Loading...'}</li>
-                <li>Boarding: {getHolidayRate('boarding') ? `$${getHolidayRate('boarding').toFixed(0)}/night` : 'Loading...'}</li>
-              </ul>
+              <div style={{ margin: '4px 0 0' }}>
+                An additional holiday surcharge of {holidaySurcharge != null ? formatCurrency(holidaySurcharge).replace(/\.00$/, '') : '$14'} per day applies to both Day Care and Boarding services.
+              </div>
             </div>
             <div>
               <strong>Day Care Hours:</strong> Day Care is per day — drop-off around 7–9am, pick-up around 4–6pm.
