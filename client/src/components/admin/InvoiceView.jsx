@@ -7,7 +7,7 @@ import './admin.css'
 
 function InvoiceView({ bill, onClose }) {
   // The flat holiday surcharge (Holidays page setting), for the Rate Information note.
-  const [holidaySurcharge, setHolidaySurcharge] = useState(null)
+  const [surchargePerDay, setSurchargePerDay] = useState(null)
 
   // What's still owed, exactly as the customer's own copy works it out, so the
   // invoice she's looking at and the one they open can't disagree.
@@ -21,7 +21,7 @@ function InvoiceView({ bill, onClose }) {
     settingsAPI.getByKey('holiday_surcharge_per_day')
       .then(res => {
         const v = Number(res.data?.setting_value)
-        setHolidaySurcharge(Number.isFinite(v) ? v : null)
+        setSurchargePerDay(Number.isFinite(v) ? v : null)
       })
       .catch(err => console.error('Failed to load holiday surcharge:', err))
   }, [])
@@ -644,7 +644,7 @@ function InvoiceView({ bill, onClose }) {
             <div style={{ marginBottom: '8px' }}>
               <strong>Holiday Rates:</strong>
               <div style={{ margin: '4px 0 0' }}>
-                An additional holiday surcharge of {holidaySurcharge != null ? formatCurrency(holidaySurcharge).replace(/\.00$/, '') : '$14'} per day applies to both Day Care and Boarding services.
+                An additional holiday surcharge of {surchargePerDay != null ? formatCurrency(surchargePerDay).replace(/\.00$/, '') : '$14'} per day applies to both Day Care and Boarding services.
               </div>
             </div>
             <div>
